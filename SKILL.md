@@ -69,7 +69,7 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
 1. **Profile** — name (required), one-line role, location, tagline (one line on how they work), contact (email / github / twitter / website), extra links. Check memory first so you don't re-ask things already known. Confirm each field before writing `~/.claude/cc-autopsy-profile.json` (format under Step 4). Without it the report is anonymous: fine for a self audit, bad for portfolio use.
 
 2. **Public-repo allowlist** — ask explicitly:
-   > "The HR report will show project names in shipped-work highlights. Which repos are you comfortable listing by name? No other project will be named, listed as shipped work or counted in the output totals. The badges still count all your sessions."
+   > "The HR report will show project names in shipped-work highlights. Which repos are you comfortable listing by name? No other project will be listed as shipped work or counted in the output totals, and I will keep the others' names out of the case study. The badges still count all your sessions. Links and profile details you give me appear as written."
    You can offer to check `gh repo list <user> --visibility public --json name,isFork` as a starting point, then confirm with the user which of those they actually want in the report (public ≠ auto-include). Save the final list to `~/.claude/cc-autopsy-public-projects.json`:
    ```json
    {
@@ -80,7 +80,7 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
      }
    }
    ```
-   Default-deny: the HR build never names a project that is not in `public_projects`, lists it as shipped work or counts it in the output ledger. Badges are still computed from all sessions. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
+   Default-deny: from the session data, the HR build names, lists as shipped work and counts in the output ledger only the projects in `public_projects`. Badges are still computed from all sessions. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
 
 3. **Optional public artifacts** — live URLs the user *wants* to surface (personal site, published skills, open-source work). Save to `~/.claude/cc-autopsy-artifacts.json`.
 
