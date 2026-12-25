@@ -46,7 +46,7 @@ A standalone HTML file (no remote fonts, no CDN scripts) with:
   7. **D7 Writing consistency** — misunderstood_request rate on writing sessions
   8. **D8 Time-of-day management** — best-hour vs worst-hour friction ratio
   9. **D9 Token efficiency** — tokens per good outcome, cache hit ratio, per-turn burn
-- **Personalized peer review** — 3 strengths + 3 specific improvements + 1 neutral observation, written by Claude after reading your aggregated data
+- **Personalized peer review** — a four-part story (when you work, how you direct the AI, where you get stuck, what it costs) that ends on one fix, written by Claude after reading your aggregated data (self audit only)
 - **14 charts** — prompt-length × outcome, friction distribution, tool usage, weekly trends (sessions / tokens / commits / friction / prompt-len / good-rate), weekday×hour heatmap, project breakdown, growth curve, model mix, subagent effect
 - **Evidence library** — up to 24 representative sessions across 7 buckets (top-tokens / most-interrupts / high-friction / not-achieved / partial / control / user-rejected), each expandable with traceable session IDs (self audit only)
 - **Methodology section** — data sources, scope notes, honest caveats
@@ -155,13 +155,13 @@ allowlist, it's not shown by name.
 | "Shipped with Claude" LLM summary | Verbatim | "Details withheld" | Shown for allowlisted only | "Details withheld" for all |
 | Evidence library (24 cards) | Shown | **Hidden entirely** | **Hidden entirely** | **Hidden entirely** |
 | Session IDs | Shown | Hidden | Hidden | Hidden |
-| Peer review text | As written | As written — see note | As written | As written |
+| Peer review text | As written | Not included | Not included | Not included |
+| Case study text | As written | As written — see note | As written — see note | As written — see note |
 
-The peer-review markdown is the one place the skill can't redact
-automatically. The skill instructs Claude to produce a separate
-`peer-review-hr.md` for HR builds that strips session-ID citations and
-non-allowlisted project names. Open the HTML and read the peer-review section
-before sharing.
+The HR report has no peer review. The one part written by Claude is the case
+study, which the pipeline can't redact automatically: the skill asks for a
+separate HR version without session IDs or private project names. Open the HTML
+and read it before sharing.
 
 ## How it differs from `/insights`
 
@@ -209,11 +209,8 @@ accepts `--extra-redacted <file>` (repeatable). Each file is a
 with all free text stripped. Local sessions win on `session_id` collisions;
 scores recompute over the combined pool.
 
-Paired tooling lives in
-[`claude-memory-sync`](https://github.com/Imbad0202/claude-memory-sync):
-
-- `_scripts/dump-redacted-sessions.py` — produce the jsonl from `~/.claude/usage-data/`
-- `_scripts/merge-cross-machine-autopsy.sh` — one-shot: dump + push + pull + aggregate + build
+This repo does not ship a tool that produces that file. `load_redacted()` in
+`scripts/aggregate.py` defines the fields it reads.
 
 The evidence library only samples local transcripts; cross-machine sessions
 contribute to aggregate numbers only.
@@ -236,8 +233,9 @@ cc-user-autopsy/
 │   ├── locales.py                    # i18n strings for UI chrome
 │   └── generate_demo_data.py         # produce synthetic data for demos / tests
 ├── references/
-│   └── scoring-rubric.md             # exact thresholds for each of the 9 dimensions
-├── tests/                            # 244 tests across 14 files — see Testing below
+│   ├── scoring-rubric.md             # exact thresholds for each of the 9 dimensions
+│   └── audience-rendering.md         # what the SELF and HR reports each show
+├── tests/                            # see Testing below
 ├── assets/
 │   ├── example-output.html           # demo self-audit HTML
 │   └── example-output-hr.html        # demo HR HTML
@@ -283,8 +281,6 @@ python3 scripts/generate_demo_data.py          # writes synthetic data to /tmp/c
 ```
 
 ## Testing
-
-244 tests across 14 test files:
 
 ```bash
 python3 -m pytest tests/ -q

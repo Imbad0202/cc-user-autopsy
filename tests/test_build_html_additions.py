@@ -11,6 +11,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 import build_html  # noqa: E402
+from locales import t  # noqa: E402
 
 
 def _activity_panel(**overrides):
@@ -424,10 +425,9 @@ class LocaleTests(unittest.TestCase):
                          f"zh_TW build must not contain English chrome: {present}")
 
     def test_zh_tw_build_contains_localized_strings(self):
-        self.assertIn("快取讀取 Token", self._html_zh)
-        self.assertIn("最常用模型", self._html_zh)
-        self.assertIn("評分", self._html_zh)
-        self.assertIn("方法論", self._html_zh)
+        for key in ("tile_cache_read", "tile_favorite_model",
+                    "section_scoring", "section_method"):
+            self.assertIn(t("zh_TW", key), self._html_zh, key)
 
     def test_zh_tw_build_has_no_section_chrome_in_english(self):
         """Independent leak scan beyond the basic 5-string list. Catches
@@ -670,15 +670,11 @@ class PatternRenderTests(unittest.TestCase):
 
 
 class ScoreDisclaimerTests(unittest.TestCase):
-    def test_disclaimer_placeholder_in_template(self):
-        """Template source must contain both the $score_disclaimer placeholder
-        and the class="score-disclaimer" element."""
-        src = Path(__file__).resolve().parent.parent / "scripts" / "report_render.py"
-        text = src.read_text()
-        self.assertIn("$score_disclaimer", text,
-                      "Template must contain $score_disclaimer placeholder")
-        self.assertIn('class="score-disclaimer"', text,
-                      "Template must contain class=\"score-disclaimer\" element")
+    def test_disclaimer_rendered_in_self_report(self):
+        """The SELF report must carry the "scores do not sum" note."""
+        self.assertIn(
+            f'<p class="score-disclaimer">{t("en", "score_disclaimer")}</p>',
+            _run_build(locale="en"))
 
     def test_disclaimer_rendered_above_score_table(self):
         """score-disclaimer element must appear BEFORE score-table in source order."""

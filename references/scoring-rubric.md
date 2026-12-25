@@ -1,4 +1,4 @@
-# Auto-Scoring Rubric (8 Dimensions)
+# Auto-Scoring Rubric (9 Dimensions)
 
 Each dimension scored 1-10. Rules are applied in `aggregate.py`. Scores may
 differ from LLM-written peer review because rules are coarse — treat both views
@@ -153,6 +153,28 @@ sessions.
 | 3 | ratio > 3.5 |
 
 If fewer than 3 hours have ≥ 5 sessions, skip.
+
+## D9 — Token efficiency
+
+Over rated sessions, `ratio = mean(total_tokens | not good) / mean(total_tokens | good)`.
+`total_tokens` counts input and output only; cache tokens are judged
+separately by the cache hit ratio.
+
+| Score | Threshold |
+|-------|-----------|
+| 10 | ratio ≤ 0.9 |
+| 8 | ratio ≤ 1.1 |
+| 6 | ratio ≤ 1.5 |
+| 4 | ratio ≤ 2.0 |
+| 2 | ratio > 2.0 |
+
+Adjustments:
+
+- −1 if the cache hit ratio over all sessions is below 20%
+- +1 if it is 60% or higher
+
+The adjusted score stays within 1–10. With fewer than 5 good or fewer than 5
+not-good rated sessions, skip.
 
 ---
 
