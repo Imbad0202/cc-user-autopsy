@@ -24,8 +24,8 @@ The same pipeline can produce three variants depending on who the report is for:
 | Mode | Flag | Audience | Shows project names | Shows session IDs | Shows profile card |
 |---|---|---|---|---|---|
 | **Self audit** | *(default)* | You | Verbatim | Verbatim | No |
-| **HR / portfolio** | `--audience hr` + `--profile` + `--public-projects` | Recruiters | Allowlisted only; rest left out | Hidden | Full letterhead |
-| **Showcase** | `--audience hr` + empty `public_projects: []` | Public readers (blog, demo) | None | Hidden | Minimal signature |
+| **HR / portfolio** | `--audience hr` + `--profile` + `--public-projects` | Recruiters | Allowlisted only; the rest left out | Hidden | Full letterhead |
+| **Showcase** | `--audience hr` + empty `public_projects: []` | Public readers (blog, demo) | None | Hidden | Full letterhead, with the fields you give it |
 
 The skill's Step 0 asks which version(s) to build and walks you through the
 setup files before running anything. It never silently produces the HR or
@@ -138,13 +138,15 @@ that is not on the list; the build leaves such projects out.
 
 If you want to share a report publicly (Substack, demo video, conference talk)
 without exposing project specifics, use the same HR flags but pass an empty
-`public_projects: []` allowlist. No project name, per-project count or
-session summary appears, and only the profile fields you explicitly include
-are shown. Read the case study, if you add one, before sharing.
+`public_projects: []` allowlist. The page then holds:
 
-A PII sweep on the showcase HTML confirms: 0 session UUIDs, 0 project path
-fragments, 0 file paths, 0 embedded JSON data islands — the only identity
-anchors are the profile fields you chose to include.
+- your profile letterhead (the fields you put in the `--profile` file)
+- the badges you earned
+- an output ledger whose counters read 0, with no shipped items, followed by any links from your `--artifacts` file
+- the case study, as written
+- the methodology and scope note
+
+No project from your data is named by the pipeline, and the page has no session IDs and no `<script>` element. Badges are computed from all your sessions, private ones included, and show totals and ratios.
 
 ### Privacy model
 
@@ -153,8 +155,11 @@ allowlist, it's not shown by name.
 
 | Field | Self audit | HR without allowlist | HR with allowlist | Showcase (empty allowlist) |
 |---|---|---|---|---|
-| Project names | Verbatim | None | Allowlisted only | None |
-| Session summaries | Verbatim | None | Allowlisted only | None |
+| Project charts | Shown, verbatim names | Not included | Not included | Not included |
+| Output ledger counters (commits, sessions, hours) | Not included (self has its own ledger) | All 0 | Allowlisted projects only | All 0 |
+| Shipped items (project name and LLM summary) | Not included | None | Up to 3 allowlisted, verbatim | None |
+| Links from `--artifacts` | Not included | As written | As written | As written |
+| Badges | Not included | From all sessions | From all sessions | From all sessions |
 | Evidence library (24 cards) | Shown | **Hidden entirely** | **Hidden entirely** | **Hidden entirely** |
 | Session IDs | Shown | Hidden | Hidden | Hidden |
 | Peer review text | As written | Not included | Not included | Not included |
