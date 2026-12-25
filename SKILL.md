@@ -44,7 +44,7 @@ No scores, no peer-review memo, no pattern mining, no weekly-trends charts, no e
 
 Both audiences get a **benchmark caveat** disclaimer at the top reminding readers this is unbenchmarked individual data.
 
-The steps below run in the order written. Each script is idempotent: if one fails, re-run it.
+The steps below run in the order written. If a script fails, re-run it.
 
 ## Step 0 — Ask first, build second
 
@@ -69,7 +69,7 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
 1. **Profile** — name (required), one-line role, location, tagline (one line on how they work), contact (email / github / twitter / website), extra links. Check memory first so you don't re-ask things already known. Confirm each field before writing `~/.claude/cc-autopsy-profile.json` (format under Step 4). Without it the report is anonymous: fine for a self audit, bad for portfolio use.
 
 2. **Public-repo allowlist** — ask explicitly:
-   > "The HR report will show project names in charts and shipped-work highlights. Which repos are you comfortable listing by name? Everything else will be anonymised to a generic category label so private/client work doesn't leak."
+   > "The HR report will show project names in shipped-work highlights. Which repos are you comfortable listing by name? Everything else will be left out, so private/client work doesn't leak."
    You can offer to check `gh repo list <user> --visibility public --json name,isFork` as a starting point, then confirm with the user which of those they actually want in the report (public ≠ auto-include). Save the final list to `~/.claude/cc-autopsy-public-projects.json`:
    ```json
    {
@@ -80,11 +80,11 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
      }
    }
    ```
-   Default-deny: anything not in `public_projects` is redacted. `category_overrides` gives a human-readable label for redacted projects (optional; falls back to "Private project").
+   Default-deny: anything not in `public_projects` is left out of the HR build. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
 
 3. **Optional public artifacts** — live URLs the user *wants* to surface (personal site, published skills, open-source work). Save to `~/.claude/cc-autopsy-artifacts.json`.
 
-The HR build MUST run with `--public-projects ~/.claude/cc-autopsy-public-projects.json` whenever that file exists. Without it, HR mode anonymises **every** project — safe default, but the report is thinner.
+The HR build MUST run with `--public-projects ~/.claude/cc-autopsy-public-projects.json` whenever that file exists. Without it, HR mode leaves out **every** project — safe default, but the report is thinner.
 
 Self version does not need any of this; it shows raw data to the user themselves.
 
@@ -306,7 +306,7 @@ across 8 sessions retyping the same guardrail prompt.") — read it from
 `ledger.leaks.items[0]` (highest `weekly_cost_usd`), not from a guess.
 Rest: body prose on the remaining leak-ledger items in `ledger.leaks.items`
 and any blind-spot findings in `blind_spots` whose `gate_passed` is true.
-The audit-discipline rules above apply here too — numbers before adjectives,
+The audit-discipline rules below apply here too — numbers before adjectives,
 no cheerleading. The praise-word lint (build-time, see Step 4) will warn on
 cheerleading vocabulary in this book same as any other.
 
@@ -340,7 +340,7 @@ discipline rules as every other book above. Only counts, dates, scores,
 and dollar totals — never sids, prompt text, or project names.>
 ```
 
-Pass the file to the build with `--ledger-narration /tmp/cc-autopsy/ledger-narration.md` (SELF builds only — HR never sees the ledger; see the audience table below).
+Pass the file to the build with `--ledger-narration /tmp/cc-autopsy/ledger-narration.md` (SELF builds only — HR never sees the ledger; see `references/audience-rendering.md`).
 
 ### Audit-discipline writing rules (apply to every sentence in ledger-narration.md)
 
@@ -375,17 +375,17 @@ Skip this entirely for HR (the audience can't act on the user's calendar).
 
 ### Case study (BOTH audiences)
 
-Pick the strongest single session from `samples.json` — usually a high-token, high-commit, `fully_achieved` Task-agent session. Write two files:
+Pick the strongest single session from `samples.json` — usually a high-token, high-commit, `fully_achieved` Task-agent session. Write one file for each version chosen in Step 0:
 
 - `/tmp/cc-autopsy/case-study.self.{locale}.md` — SELF version, raw project name and sid OK.
-- `/tmp/cc-autopsy/case-study.hr.{locale}.md` — HR version, redacted project label, NO sid.
+- `/tmp/cc-autopsy/case-study.hr.{locale}.md` — HR version, redacted project label, NO sid, no project name outside the allowlist.
 
 Required structure for both:
 
 ```markdown
 ### <metric strip headline>
 
-<Sub-line: session identifier and project label.>
+<Sub-line: project label; the SELF version adds the session ID.>
 
 **The problem**: <one paragraph naming the scope and why it was non-trivial>
 
@@ -402,9 +402,9 @@ The **metric strip headline** is critical. Format `<duration> · <commits> · <t
 
 Don't use HTML `<dl><dt><dd>` tags — `md_to_html` escapes them. Use bold + paragraph instead.
 
-## Step 3.6 — Locale rewrite (only when locale != en)
+## Step 3.6 — Locale rewrite (SELF only, when locale != en)
 
-**Skip this step entirely if the user picked `en` in Step 0.**
+**Skip this step entirely if the user picked `en`, or only the HR version, in Step 0.**
 
 **Cache check:** if `/tmp/cc-autopsy/peer-review.zh_TW.md` already exists and is newer than `/tmp/cc-autopsy/peer-review.en.md`, use it as-is and skip the rewrite. Re-running the skill should not re-spend tokens on rewriting unchanged peer-review prose.
 
@@ -457,17 +457,15 @@ python3 scripts/build_html.py \
 
 **Privacy model in HR mode:**
 
-- Project names are redacted by default. Only those listed in
-  `--public-projects <file>` appear verbatim. Everything else becomes its
-  `category_overrides` label (or is dropped entirely if no override — never
-  shown as generic "Private project" filler).
+- Only projects listed in `--public-projects <file>` appear. The rest are
+  left out, never shown as generic "Private project" filler.
 - Session IDs (`sid`) are not shown anywhere. The evidence library and trend
   ledger don't render in HR mode at all; they belong in a self audit, not a
   public artefact.
-- Per-session LLM-written summaries are replaced with category-level roll-ups
-  in the output ledger. Only allowlisted projects get their verbatim summary.
-- Friction detail, first-prompt text, and facet crosstabs tied to specific
-  projects are aggregated to category buckets.
+- Session summaries appear only for allowlisted projects. No friction detail,
+  first-prompt text or facet crosstabs.
+- The case study is your own text and the build does not redact it: follow
+  Step 3.5.
 
 ```bash
 # HR needs no --peer-review or --try-this (no peer-review memo or
@@ -521,8 +519,8 @@ peer review section shows "(no peer review written for this run)".
 ## Step 5 — Report to user
 
 Tell the user:
-1. The HTML path: `~/.claude/usage-data/cc-user-autopsy.html`
-2. One sentence summarizing the most load-bearing finding (usually from your peer review, e.g., "Your top improvement area is X, see §04")
+1. The path of each report built in this run: `~/.claude/usage-data/cc-user-autopsy.html` (self), `~/.claude/usage-data/cc-user-autopsy-hr.html` (HR, the one to share). Never report or open a file this run didn't build: an older self audit may still be there.
+2. One sentence summarizing the most load-bearing finding (SELF: usually from your peer review, e.g., "Your top improvement area is X, see §04")
 3. Open it with `open <path>` on macOS, `xdg-open` on Linux
 
 Do not dump the entire report into the conversation — the user reads it in the browser.
@@ -533,7 +531,7 @@ Do not dump the entire report into the conversation — the user reads it in the
 
 ## Known limits
 
-- Only analyzes data in `~/.claude/usage-data/` and `~/.claude/projects/` — doesn't see Cloud sessions, external logs, or code quality outside the transcripts
+- Analyzes data in `~/.claude/usage-data/` and `~/.claude/projects/`, plus the Codex, Grok and Antigravity directories when Step 1c runs — doesn't see Cloud sessions, external logs, or code quality outside the transcripts
 - facet labels come from `/insights` (an LLM pass) and may be miscategorized
 - On fresh installs with <20 sessions, the skill should tell the user data is too thin and stop
 - **API-equivalent cost is informational, not a bill.** Claude Code Max Plan users pay a flat monthly fee regardless of usage. The cost estimate shows what the same token volume *would* cost on pay-per-use API pricing — useful for understanding scale, not for reconciliation. The number is blended by the user's actual model mix and uses conservative 1h cache-write pricing. Pricing is pinned in `scripts/aggregate.py`'s `PRICING` dict with a dated comment — update when Anthropic's public rates change.

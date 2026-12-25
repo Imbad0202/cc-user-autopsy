@@ -24,8 +24,8 @@ The same pipeline can produce three variants depending on who the report is for:
 | Mode | Flag | Audience | Shows project names | Shows session IDs | Shows profile card |
 |---|---|---|---|---|---|
 | **Self audit** | *(default)* | You | Verbatim | Verbatim | No |
-| **HR / portfolio** | `--audience hr` + `--profile` + `--public-projects` | Recruiters | Allowlisted verbatim; rest bucketed | Hidden | Full letterhead |
-| **Showcase** | `--audience hr` + empty `public_projects: []` | Public readers (blog, demo) | All bucketed into category labels | Hidden | Minimal signature |
+| **HR / portfolio** | `--audience hr` + `--profile` + `--public-projects` | Recruiters | Allowlisted only; rest left out | Hidden | Full letterhead |
+| **Showcase** | `--audience hr` + empty `public_projects: []` | Public readers (blog, demo) | None | Hidden | Minimal signature |
 
 The skill's Step 0 asks which version(s) to build and walks you through the
 setup files before running anything. It never silently produces the HR or
@@ -79,7 +79,8 @@ In Claude Code, just ask:
 
 Claude invokes the skill. The skill asks which mode (self / HR / both) and
 which locale (en / zh_TW), then walks through the 5 phases. The final HTML
-opens in your browser at `~/.claude/usage-data/cc-user-autopsy.html`.
+opens in your browser at `~/.claude/usage-data/cc-user-autopsy.html`
+(HR version: `cc-user-autopsy-hr.html`).
 
 ### Portfolio mode (for AI job applications)
 
@@ -120,6 +121,9 @@ The skill walks you through three small setup files in `~/.claude/`:
 }
 ```
 
+`category_overrides` is the label to use if the case study is about a project
+that is not on the list; the build leaves such projects out.
+
 **Public artifacts** — live URLs you want surfaced (optional):
 
 ```json
@@ -134,10 +138,9 @@ The skill walks you through three small setup files in `~/.claude/`:
 
 If you want to share a report publicly (Substack, demo video, conference talk)
 without exposing project specifics, use the same HR flags but pass an empty
-`public_projects: []` allowlist. Every project shows as a category label
-("Higher-ed QA platform", "Consumer iOS app", "Open-source Claude Code skill"),
-every session summary renders as "Details withheld — private project", and
-only the profile fields you explicitly include appear.
+`public_projects: []` allowlist. No project name, per-project count or
+session summary appears, and only the profile fields you explicitly include
+are shown. Read the case study, if you add one, before sharing.
 
 A PII sweep on the showcase HTML confirms: 0 session UUIDs, 0 project path
 fragments, 0 file paths, 0 embedded JSON data islands — the only identity
@@ -150,9 +153,8 @@ allowlist, it's not shown by name.
 
 | Field | Self audit | HR without allowlist | HR with allowlist | Showcase (empty allowlist) |
 |---|---|---|---|---|
-| Project names in charts | Verbatim | All anonymised | Allowlisted verbatim; rest bucketed | All bucketed |
-| "Shipped with Claude" project name | Verbatim | Anonymised | Allowlisted verbatim; rest bucketed | All bucketed |
-| "Shipped with Claude" LLM summary | Verbatim | "Details withheld" | Shown for allowlisted only | "Details withheld" for all |
+| Project names | Verbatim | None | Allowlisted only | None |
+| Session summaries | Verbatim | None | Allowlisted only | None |
 | Evidence library (24 cards) | Shown | **Hidden entirely** | **Hidden entirely** | **Hidden entirely** |
 | Session IDs | Shown | Hidden | Hidden | Hidden |
 | Peer review text | As written | Not included | Not included | Not included |
@@ -188,6 +190,7 @@ Read-only; the skill never modifies your data.
 - `~/.claude/projects/**/*.jsonl` — **primary source** for activity, tokens, cost, models, cache hit ratio. Includes `agent-*.jsonl` subagent runs, which `scan_transcripts.py` merges into their parent session (matched on the subagent's `sessionId` field)
 - `~/.claude/usage-data/session-meta/*.json` — session-level metadata (durations, commit counts, first prompt, helpfulness). Used for 9-dim scoring
 - `~/.claude/usage-data/facets/*.json` — optional outcome / friction / goal labels from `/insights`
+- `~/.codex/sessions`, `~/.grok/sessions`, `~/.gemini/antigravity/conversations` — only when the optional cross-tool scan runs
 
 ### Two token universes
 
