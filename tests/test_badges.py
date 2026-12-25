@@ -3,6 +3,7 @@
 Every badge: one earn case, one miss case, one below-sample case.
 Fixture dicts mirror the exact metric field names the D-scorers emit.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -263,6 +264,13 @@ class RubricSyncTests(unittest.TestCase):
                     "token_efficiency", "shipping_cadence",
                     "cross_tool_orchestration"):
             self.assertIn(f"`{bid}`", rubric)
+
+    def test_rubric_has_a_section_for_every_score(self):
+        aggregate = (SKILL_DIR / "scripts" / "aggregate.py").read_text()
+        rubric = (SKILL_DIR / "references" / "scoring-rubric.md").read_text()
+        scored = set(re.findall(r'scores\["(D\d+)_', aggregate))
+        self.assertIn("D9", scored)
+        self.assertEqual(scored, set(re.findall(r"^## (D\d+) ", rubric, re.M)))
 
 
 if __name__ == "__main__":
