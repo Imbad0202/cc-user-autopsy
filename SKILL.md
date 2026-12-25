@@ -69,7 +69,7 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
 1. **Profile** — name (required), one-line role, location, tagline (one line on how they work), contact (email / github / twitter / website), extra links. Check memory first so you don't re-ask things already known. Confirm each field before writing `~/.claude/cc-autopsy-profile.json` (format under Step 4). Without it the report is anonymous: fine for a self audit, bad for portfolio use.
 
 2. **Public-repo allowlist** — ask explicitly:
-   > "The HR report will show project names in shipped-work highlights. Which repos are you comfortable listing by name? Everything else will be left out, so private/client work doesn't leak."
+   > "The HR report will show project names in shipped-work highlights. Which repos are you comfortable listing by name? No other project will be named, listed as shipped work or counted in the output totals. The badges still count all your sessions."
    You can offer to check `gh repo list <user> --visibility public --json name,isFork` as a starting point, then confirm with the user which of those they actually want in the report (public ≠ auto-include). Save the final list to `~/.claude/cc-autopsy-public-projects.json`:
    ```json
    {
@@ -80,11 +80,11 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
      }
    }
    ```
-   Default-deny: anything not in `public_projects` is left out of the HR build. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
+   Default-deny: the HR build never names a project that is not in `public_projects`, lists it as shipped work or counts it in the output ledger. Badges are still computed from all sessions. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
 
 3. **Optional public artifacts** — live URLs the user *wants* to surface (personal site, published skills, open-source work). Save to `~/.claude/cc-autopsy-artifacts.json`.
 
-The HR build MUST run with `--public-projects ~/.claude/cc-autopsy-public-projects.json` whenever that file exists. Without it, HR mode leaves out **every** project — safe default, but the report is thinner.
+The HR build MUST run with `--public-projects ~/.claude/cc-autopsy-public-projects.json` whenever that file exists. Without it, HR mode lists **no** project — safe default, but the report is thinner.
 
 Self version does not need any of this; it shows raw data to the user themselves.
 

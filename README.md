@@ -122,7 +122,7 @@ The skill walks you through three small setup files in `~/.claude/`:
 ```
 
 `category_overrides` is the label to use if the case study is about a project
-that is not on the list; the build leaves such projects out.
+that is not on the list; the build itself never names such projects.
 
 **Public artifacts** — live URLs you want surfaced (optional):
 
