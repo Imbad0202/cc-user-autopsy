@@ -193,13 +193,20 @@ class PrivateFileTests(unittest.TestCase):
                 mock.patch.object(cross_llm_common.os, "replace",
                                   lambda tmp, out: left.append(tmp)):
             write_private_text("x", Path(td) / "samples.json")
+        # Git can pass GIT_DIR and the like to a hook. If "init" inherited
+        # them, it could change that repo. Git lists these variables itself.
+        listed = subprocess.run(["git", "rev-parse", "--local-env-vars"],
+                                check=True, capture_output=True, text=True)
+        env = {k: v for k, v in os.environ.items()
+               if k not in listed.stdout.split()}
         # In a repo of its own, without the rules of the person's own Git.
         with tempfile.TemporaryDirectory() as td:
             shutil.copy(REPO_ROOT / ".gitignore", td)
-            subprocess.run(["git", "init", "-q", td], check=True)
+            subprocess.run(["git", "init", "-q", "--template=", td],
+                           env=env, check=True)
             asked = subprocess.run(
                 ["git", "-C", td, "-c", f"core.excludesFile={os.devnull}",
-                 "check-ignore", "-q", Path(left[0]).name])
+                 "check-ignore", "-q", Path(left[0]).name], env=env)
             self.assertEqual(asked.returncode, 0, left)
 
 
