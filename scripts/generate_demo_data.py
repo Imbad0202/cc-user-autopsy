@@ -8,6 +8,7 @@ import os
 import random
 import shutil
 import string
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,13 +25,17 @@ ANTIGRAVITY_DIR = OUT_DIR / "antigravity-conversations"
 # was most recent (e.g. half the assistant records lack `model`).
 #
 # /tmp is shared, and another account could have put a link or a folder there
-# first. rmtree stops at a link, and removes the links inside a folder without
-# following them. mkdir stops when the folder is there again.
+# first. Only a folder of this account is emptied. rmtree stops at a link, and
+# removes the links inside a folder without following them. Everything made
+# here is private to this account.
+os.umask(0o077)
 if os.path.lexists(OUT_DIR):
+    if os.lstat(OUT_DIR).st_uid != os.getuid():
+        sys.exit(f"{OUT_DIR} belongs to another account. Nothing was changed.")
     shutil.rmtree(OUT_DIR)
-OUT_DIR.mkdir(mode=0o700)
-for d in (META_DIR, FACETS_DIR, PROJECTS_DIR, CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
-    d.mkdir(parents=True)
+for d in (OUT_DIR, META_DIR.parent, META_DIR, FACETS_DIR, PROJECTS_DIR,
+          CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
+    d.mkdir()
 
 DEMO_PROJECTS_CROSS = ["webapp", "data-pipeline", "infra"]
 

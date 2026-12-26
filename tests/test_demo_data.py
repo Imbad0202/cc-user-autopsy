@@ -35,25 +35,36 @@ class DemoFolderTests(unittest.TestCase):
         self.kept.parent.mkdir(parents=True)
         self.kept.write_text("{}")
 
-    def _run(self):
+    def _run(self, first=""):
         source = (REPO_ROOT / "scripts" / "generate_demo_data.py").read_text(encoding="utf-8")
         path = '"/tmp/cc-autopsy-demo"'
         self.assertEqual(source.count(path), 1)
-        return subprocess.run([sys.executable, "-"], input=source.replace(path, repr(str(self.demo))),
-                              text=True, capture_output=True).returncode
+        code = "import os\nos.umask(0)\n" + first + source.replace(path, repr(str(self.demo)))
+        return subprocess.run([sys.executable, "-"], input=code, text=True, capture_output=True)
 
     def test_stops_when_the_folder_is_a_link(self):
         self.demo.symlink_to(self.mine)
-        self.assertNotEqual(self._run(), 0)
+        self.assertIn("symbolic link", self._run().stderr)
         self.assertTrue(self.kept.exists())
 
-    def test_empties_the_folder_without_following_links_and_makes_it_private(self):
+    def test_leaves_the_folder_of_another_account_alone(self):
+        self.demo.mkdir()
+        theirs = self.demo / "report.html"
+        theirs.write_text("theirs")
+        self.assertIn("another account", self._run("os.getuid = lambda: -1\n").stderr)
+        self.assertTrue(theirs.exists())
+
+    def test_empties_its_own_folder_without_following_links_and_makes_it_private(self):
         self.demo.mkdir()
         self.demo.chmod(0o777)
+        (self.demo / "stale.txt").write_text("old")
+        (self.demo / "codex-rows.jsonl").symlink_to(self.kept)
         (self.demo / "usage-data").symlink_to(self.mine / "usage-data")
-        (self.demo / "autopsy-history.jsonl").symlink_to(self.kept)
-        self.assertEqual(self._run(), 0)
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(self.kept.read_text(), "{}")
+        left = {p.name for p in self.demo.iterdir()}
+        self.assertFalse(left & {"stale.txt", "codex-rows.jsonl"})
         self.assertEqual(self.demo.stat().st_mode & 0o077, 0)
 
 
