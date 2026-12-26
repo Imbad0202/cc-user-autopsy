@@ -4,6 +4,7 @@ visual-regression checks against the example are useless."""
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -20,6 +21,40 @@ def _regen_demo():
         [sys.executable, str(REPO_ROOT / "scripts" / "generate_demo_data.py")],
         check=True, cwd=REPO_ROOT, capture_output=True,
     )
+
+
+class DemoFolderTests(unittest.TestCase):
+    """The generator empties a folder in /tmp, which other accounts share."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.demo = Path(td.name) / "demo"
+        self.mine = Path(td.name) / "mine"
+        self.kept = self.mine / "usage-data/session-meta/kept.json"
+        self.kept.parent.mkdir(parents=True)
+        self.kept.write_text("{}")
+
+    def _run(self):
+        source = (REPO_ROOT / "scripts" / "generate_demo_data.py").read_text(encoding="utf-8")
+        path = '"/tmp/cc-autopsy-demo"'
+        self.assertEqual(source.count(path), 1)
+        return subprocess.run([sys.executable, "-"], input=source.replace(path, repr(str(self.demo))),
+                              text=True, capture_output=True).returncode
+
+    def test_stops_when_the_folder_is_a_link(self):
+        self.demo.symlink_to(self.mine)
+        self.assertNotEqual(self._run(), 0)
+        self.assertTrue(self.kept.exists())
+
+    def test_empties_the_folder_without_following_links_and_makes_it_private(self):
+        self.demo.mkdir()
+        self.demo.chmod(0o777)
+        (self.demo / "usage-data").symlink_to(self.mine / "usage-data")
+        (self.demo / "autopsy-history.jsonl").symlink_to(self.kept)
+        self.assertEqual(self._run(), 0)
+        self.assertEqual(self.kept.read_text(), "{}")
+        self.assertEqual(self.demo.stat().st_mode & 0o077, 0)
 
 
 class DemoTranscriptUsageTests(unittest.TestCase):

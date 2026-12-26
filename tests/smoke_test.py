@@ -30,9 +30,6 @@ def run(*args: str, capture: bool = False) -> subprocess.CompletedProcess | None
 
 
 def main() -> None:
-    if DEMO_ROOT.exists():
-        shutil.rmtree(DEMO_ROOT)
-
     run(sys.executable, str(SCRIPTS_DIR / "generate_demo_data.py"))
 
     codex_rows = DEMO_ROOT / "codex-rows.jsonl"

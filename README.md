@@ -284,7 +284,7 @@ open ~/.claude/usage-data/cc-user-autopsy.html
 To regenerate the demo HTMLs committed to `assets/`:
 
 ```bash
-python3 scripts/generate_demo_data.py          # writes synthetic data to /tmp/cc-autopsy-demo/
+python3 scripts/generate_demo_data.py          # empties /tmp/cc-autopsy-demo/, then writes synthetic data there
 # then run the 4 steps above against /tmp/cc-autopsy-demo/ paths
 ```
 

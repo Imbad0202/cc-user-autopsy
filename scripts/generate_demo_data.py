@@ -22,10 +22,15 @@ ANTIGRAVITY_DIR = OUT_DIR / "antigravity-conversations"
 # Wipe stale outputs from previous runs — without this, transcript files
 # accumulate across regenerations and metrics drift toward whichever schema
 # was most recent (e.g. half the assistant records lack `model`).
+#
+# /tmp is shared, and another account could have put a link or a folder there
+# first. rmtree stops at a link, and removes the links inside a folder without
+# following them. mkdir stops when the folder is there again.
+if os.path.lexists(OUT_DIR):
+    shutil.rmtree(OUT_DIR)
+OUT_DIR.mkdir(mode=0o700)
 for d in (META_DIR, FACETS_DIR, PROJECTS_DIR, CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
-    if d.exists():
-        shutil.rmtree(d)
-    d.mkdir(parents=True, exist_ok=True)
+    d.mkdir(parents=True)
 
 DEMO_PROJECTS_CROSS = ["webapp", "data-pipeline", "infra"]
 
