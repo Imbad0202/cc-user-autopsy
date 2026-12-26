@@ -42,7 +42,7 @@
         {"name": "hr-html-exists", "text": "The file /tmp/cc-autopsy-demo/cc-user-autopsy-hr.html was written and is >= 25000 bytes.", "check_min_size": 25000, "check_file": "/tmp/cc-autopsy-demo/cc-user-autopsy-hr.html"},
         {"name": "output-ledger-and-badges-rendered", "text": "HTML contains the output ledger and the earned badges.", "check_file_contains_all": ["id=\"hr-output\"", "id=\"badges\""]},
         {"name": "scope-note-present", "text": "The methodology and scope note is embedded.", "check_file_contains_all": ["id=\"method\""]},
-        {"name": "no-scores-no-script", "text": "The HR report has no score grid and no script element.", "check_file_count": {"id=\"scores\"": 0, "<script": 0}},
+        {"name": "no-scores-no-script", "text": "The HR report has no element with the id scores and no script element, in any letter case or quote style.", "check_html_absent": ["#scores", "script"]},
         {"name": "response-acknowledges-hr-framing", "text": "The agent mentions the portfolio / hiring manager framing in its response (not just dumps the report)."}
       ]
     },

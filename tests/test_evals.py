@@ -1,7 +1,7 @@
 """evals/evals.json must describe the report the pipeline builds today.
 
 Builds a SELF and an HR report from the demo data and runs every string
-check in the eval file against them."""
+and element check in the eval file against them."""
 import json
 import subprocess
 import sys
@@ -16,12 +16,25 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 DEMO = Path("/tmp/cc-autopsy-demo")
 
 
+class _Elements(HTMLParser):
+    """`seen` has every tag, and every id with a # in front."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.seen = set()
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        self.seen.add(tag)
+        self.seen.update(f"#{value}" for name, value in attrs if name == "id")
+
+
 def _run(script, *args):
     subprocess.run([sys.executable, str(SCRIPTS_DIR / script), *map(str, args)],
                    check=True, cwd=REPO_ROOT, capture_output=True)
 
 
-class EvalStringChecks(unittest.TestCase):
+class EvalReportChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         _run("generate_demo_data.py")
@@ -53,7 +66,7 @@ class EvalStringChecks(unittest.TestCase):
                            True: (tmp / "hr.html").read_text()}
         cls.evals = json.loads((REPO_ROOT / "evals" / "evals.json").read_text())["evals"]
 
-    def test_string_checks_match_the_built_reports(self):
+    def test_checks_match_the_built_reports(self):
         for ev in self.evals:
             html = self.reports[ev["name"].startswith("hr-")]
             for check in ev["assertions"]:
@@ -62,19 +75,12 @@ class EvalStringChecks(unittest.TestCase):
                         self.assertIn(needle, html)
                     for needle, n in check.get("check_file_count", {}).items():
                         self.assertEqual(html.count(needle), n, needle)
+                    for element in check.get("check_html_absent", []):
+                        self.assertNotIn(element, _Elements(html).seen)
 
-    def test_hr_report_has_no_score_grid_and_no_script_element(self):
-        tags, ids = [], []
-
-        class Reader(HTMLParser):
-            def handle_starttag(self, tag, attrs):
-                tags.append(tag)
-                ids.append(dict(attrs).get("id"))
-
-        Reader().feed(self.reports[True])
-        self.assertIn("hr-output", ids)
-        self.assertNotIn("scores", ids)
-        self.assertNotIn("script", tags)
+    def test_absent_elements_are_found_however_they_are_written(self):
+        self.assertLessEqual({"#scores", "script"}, _Elements("<P ID='scores'><SCRIPT>").seen)
+        self.assertLessEqual({"#hr-output", "section"}, _Elements(self.reports[True]).seen)
 
     def test_no_actions_means_no_try_this_week_section(self):
         self.assertIn('id="try-this-week"', self.reports[False])
