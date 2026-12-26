@@ -228,7 +228,7 @@ def main():
         "--locale", choices=sorted(STRINGS.keys()), default="en",
         help="Output language for chrome and prose. en = canonical English; "
              "zh_TW = Traditional Chinese (peer-review prose must be rewritten "
-             "natively, see SKILL.md Step 4.5).",
+             "natively, see \"Locale rewrite\" in SKILL.md).",
     )
     ap.add_argument(
         "--history-file", default=str(DEFAULT_HISTORY_FILE),
