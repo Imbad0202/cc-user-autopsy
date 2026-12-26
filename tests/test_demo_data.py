@@ -49,7 +49,7 @@ class DemoFolderTests(unittest.TestCase):
         self.assertIn("not a folder of this account", proc.stderr)
 
     def _assert_private(self):
-        self.assertEqual(self.demo.stat().st_mode & 0o077, 0)
+        self.assertEqual(self.demo.stat().st_mode & 0o777, 0o700)
 
     def test_stops_when_the_path_is_a_link_or_a_file(self):
         for name, target in (("link", self.mine), ("broken link", self.mine / "missing"), ("file", None)):
@@ -69,9 +69,23 @@ class DemoFolderTests(unittest.TestCase):
         self.assertEqual(theirs.read_text(), "theirs")
 
     def test_makes_a_private_folder(self):
+        for umask in ("0", "0o400"):
+            with self.subTest(umask):
+                self.demo = self.demo.with_name(f"demo-{umask}")
+                proc = self._run(f"os.umask({umask})\n")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self._assert_private()
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS access control lists")
+    def test_takes_back_access_that_the_folder_gave_to_others(self):
+        self.demo.mkdir()
+        subprocess.run(["/bin/chmod", "+a", "everyone allow list,search,add_file",
+                        str(self.demo)], check=True)
         proc = self._run()
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self._assert_private()
+        listed = subprocess.run(["/bin/ls", "-lde", str(self.demo)], check=True,
+                                capture_output=True, text=True).stdout
+        self.assertEqual(len(listed.splitlines()), 1, listed)
 
     def test_empties_its_own_folder_without_following_links_or_removing_it(self):
         self.demo.mkdir()
@@ -82,6 +96,10 @@ class DemoFolderTests(unittest.TestCase):
         (self.demo / "stale").mkdir()
         (self.demo / "codex-rows.jsonl").symlink_to(self.kept)
         (self.demo / "usage-data").symlink_to(self.mine / "usage-data")
+        closed = self.mine / "closed"
+        closed.mkdir(mode=0)
+        self.addCleanup(closed.chmod, 0o700)
+        (self.demo / "into-closed").symlink_to(closed / "inside")
         proc = self._run()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(self.kept.read_text(), "{}")

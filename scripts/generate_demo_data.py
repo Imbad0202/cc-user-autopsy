@@ -9,6 +9,7 @@ import random
 import shutil
 import stat
 import string
+import subprocess
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -34,12 +35,16 @@ except FileExistsError:
     info = os.lstat(OUT_DIR)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
         sys.exit(f"{OUT_DIR} is not a folder of this account. Nothing was changed.")
-    OUT_DIR.chmod(0o700)
-    for old in list(OUT_DIR.iterdir()):
-        if old.is_dir() and not old.is_symlink():
-            shutil.rmtree(old)
-        else:
-            old.unlink()
+OUT_DIR.chmod(0o700)   # an older folder can be open, and a new one follows the umask
+if sys.platform == "darwin":
+    # chmod() keeps an access control list, which can let another account in.
+    subprocess.run(["/bin/chmod", "-N", str(OUT_DIR)], check=True)
+for old in list(OUT_DIR.iterdir()):
+    # The link first: before Python 3.14, is_dir() stops at a link into a closed folder.
+    if old.is_symlink() or not old.is_dir():
+        old.unlink()
+    else:
+        shutil.rmtree(old)
 for d in (META_DIR, FACETS_DIR, PROJECTS_DIR, CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
     d.mkdir(parents=True)
 
