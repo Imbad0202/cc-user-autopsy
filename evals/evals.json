@@ -26,7 +26,8 @@
       "assertions": [
         {"name": "skill-triggered-on-implicit-phrasing", "text": "The agent recognized this as a workflow-audit request and invoked the cc-user-autopsy skill (rather than doing ad-hoc greps)."},
         {"name": "html-file-exists", "text": "The file /tmp/cc-autopsy-demo/cc-user-autopsy.html was written and is >= 20000 bytes.", "check_file": "/tmp/cc-autopsy-demo/cc-user-autopsy.html", "check_min_size": 20000},
-        {"name": "has-actions-to-try", "text": "The report has a 'try this week' section with specific daily actions.", "check_file_contains_all": ["id=\"try-this-week\""]},
+        {"name": "has-actions-to-try", "text": "The report has a 'try this week' section. The builder leaves the section out when there are no actions.", "check_file_contains_all": ["id=\"try-this-week\""]},
+        {"name": "actions-are-specific", "text": "The actions in that section are specific things to do each day."},
         {"name": "response-mentions-bad-habits", "text": "The final message explicitly names at least one habit the user should change."}
       ]
     },

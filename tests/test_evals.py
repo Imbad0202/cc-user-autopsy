@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 
@@ -43,6 +44,11 @@ class EvalStringChecks(unittest.TestCase):
             _run("build_html.py", "--input", analysis, "--samples", samples,
                  "--audience", "hr", "--public-projects", allow,
                  "--history-file", tmp / "history.jsonl", "--output", tmp / "hr.html")
+            (tmp / "blank.md").write_text("\n  \n")
+            _run("build_html.py", "--input", analysis, "--samples", samples,
+                 "--peer-review", tmp / "review.md", "--try-this", tmp / "blank.md",
+                 "--history-file", tmp / "history.jsonl", "--output", tmp / "blank.html")
+            cls.without_actions = (tmp / "blank.html").read_text()
             cls.reports = {False: (tmp / "self.html").read_text(),
                            True: (tmp / "hr.html").read_text()}
         cls.evals = json.loads((REPO_ROOT / "evals" / "evals.json").read_text())["evals"]
@@ -56,6 +62,23 @@ class EvalStringChecks(unittest.TestCase):
                         self.assertIn(needle, html)
                     for needle, n in check.get("check_file_count", {}).items():
                         self.assertEqual(html.count(needle), n, needle)
+
+    def test_hr_report_has_no_score_grid_and_no_script_element(self):
+        tags, ids = [], []
+
+        class Reader(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                tags.append(tag)
+                ids.append(dict(attrs).get("id"))
+
+        Reader().feed(self.reports[True])
+        self.assertIn("hr-output", ids)
+        self.assertNotIn("scores", ids)
+        self.assertNotIn("script", tags)
+
+    def test_no_actions_means_no_try_this_week_section(self):
+        self.assertIn('id="try-this-week"', self.reports[False])
+        self.assertNotIn('id="try-this-week"', self.without_actions)
 
     def test_only_the_explicit_eval_names_the_skill(self):
         for ev in self.evals:

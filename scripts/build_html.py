@@ -249,7 +249,7 @@ def main():
     if args.try_this:
         p = Path(args.try_this).expanduser()
         if p.exists():
-            try_this_md = p.read_text()
+            try_this_md = p.read_text().strip()
 
     case_study_md = ""
     if args.case_study:
