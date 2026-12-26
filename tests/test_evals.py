@@ -57,6 +57,11 @@ class EvalStringChecks(unittest.TestCase):
                     for needle, n in check.get("check_file_count", {}).items():
                         self.assertEqual(html.count(needle), n, needle)
 
+    def test_only_the_explicit_eval_names_the_skill(self):
+        for ev in self.evals:
+            if not ev["name"].startswith("explicit-"):
+                self.assertNotIn("autopsy", ev["prompt"].lower(), ev["name"])
+
     def test_evals_never_touch_real_usage_data(self):
         self.assertNotIn("~/", json.dumps(self.evals))
 
