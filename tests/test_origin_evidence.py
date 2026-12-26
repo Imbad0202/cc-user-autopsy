@@ -4,6 +4,7 @@ the private origins file, and the counts on a source card. No scanner
 output carries prompt text beyond the pre-existing first prompt."""
 import argparse
 import contextlib
+import fnmatch
 import io
 import json
 import os
@@ -13,12 +14,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from scripts import scan_codex, scan_grok, scan_transcripts  # noqa: E402
+from scripts import (  # noqa: E402
+    cross_llm_common, scan_codex, scan_grok, scan_transcripts)
 from scripts.cross_llm_common import (  # noqa: E402
     check_distinct_outputs, parse_ts, to_local_iso, write_private_text)
 from scripts.report_render import _source_card_html  # noqa: E402
@@ -71,13 +74,15 @@ SDK = dict(entrypoint="sdk-cli", promptSource="sdk", turnOrigin="sdk")
 class PrivateFileTests(unittest.TestCase):
     def test_new_file_is_owner_only_whatever_the_umask(self):
         with tempfile.TemporaryDirectory() as td:
-            out = Path(td) / "sub" / "origins.json"
+            out = Path(td) / "new" / "sub" / "origins.json"
             old = os.umask(0o022)
             try:
                 write_private_text("x\n", out)
             finally:
                 os.umask(old)
             self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
+            for folder in (out.parent, out.parent.parent):
+                self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
             # A umask that would strip the owner's own access as well.
             other = Path(td) / "strict.json"
             old = os.umask(0o777)
@@ -93,9 +98,29 @@ class PrivateFileTests(unittest.TestCase):
             out = Path(td) / "origins.json"
             out.write_text("old")
             os.chmod(out, 0o644)
+            os.chmod(td, 0o755)   # the folder may hold other things
             write_private_text("new", out)
             self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(os.stat(td).st_mode), 0o755)
             self.assertEqual(out.read_text(encoding="utf-8"), "new")
+
+    def test_pieces_are_written_in_the_given_encoding(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "rows.jsonl"
+            write_private_text((p for p in ("\u00e9\n", "z\n")), out,
+                               encoding="latin-1")
+            self.assertEqual(out.read_bytes(), b"\xe9\nz\n")
+
+    def test_rows_are_utf8_whatever_the_system_encoding(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "rows.jsonl"
+            code = ("import sys; from scripts.cross_llm_common import write_rows; "
+                    "write_rows([{'p': '\\u4e2d'}], sys.argv[1])")
+            subprocess.run([sys.executable, "-c", code, str(out)], check=True,
+                           cwd=REPO_ROOT, env={**os.environ, "LC_ALL": "C",
+                                               "PYTHONUTF8": "0",
+                                               "PYTHONCOERCECLOCALE": "0"})
+            self.assertEqual(out.read_bytes(), '{"p": "\u4e2d"}\n'.encode("utf-8"))
 
     def test_an_earlier_file_is_replaced_not_written_into(self):
         # Whoever holds the old file open, or reaches it through another
@@ -120,6 +145,35 @@ class PrivateFileTests(unittest.TestCase):
             self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
             self.assertEqual(out.read_text(encoding="utf-8"), "new")
 
+    def test_a_pipe_at_the_path_is_refused_and_stays(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "pipe"
+            os.mkfifo(out)
+            # A reader, so that opening the pipe to write could not hang.
+            reader = os.open(out, os.O_RDONLY | os.O_NONBLOCK)
+            self.addCleanup(os.close, reader)
+            with self.assertRaises(OSError):
+                write_private_text("private", out)
+            self.assertEqual(os.read(reader, 100), b"")
+            self.assertTrue(out.is_fifo())
+            self.assertEqual([p.name for p in Path(td).iterdir()], ["pipe"])
+
+    def test_nothing_is_swapped_in_under_dev(self):
+        # The name does not exist, and no temp file can be made: a broken
+        # check fails here without touching /dev.
+        with mock.patch.object(cross_llm_common.tempfile, "mkstemp",
+                               side_effect=AssertionError), \
+                self.assertRaisesRegex(OSError, "nothing was written"):
+            write_private_text("x", "/dev/cc-autopsy-test")
+
+    def test_a_link_followed_by_dot_dot_leads_where_the_system_says(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "real" / "child").mkdir(parents=True)
+            os.symlink(Path(td) / "real" / "child", Path(td) / "link")
+            write_private_text("x", Path(td) / "link" / ".." / "work" / "a.json")
+            self.assertEqual(
+                (Path(td) / "real" / "work" / "a.json").read_text(), "x")
+
     def test_no_temp_file_is_left_behind(self):
         with tempfile.TemporaryDirectory() as td:
             out = Path(td) / "origins.json"
@@ -132,11 +186,20 @@ class PrivateFileTests(unittest.TestCase):
                              ["origins.json"])
             self.assertEqual(out.read_text(encoding="utf-8"), "x")
 
+    def test_git_ignores_the_temp_file_that_a_kill_leaves(self):
+        left = []
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(cross_llm_common.os, "replace",
+                                  lambda tmp, out: left.append(tmp)):
+            write_private_text("x", Path(td) / "samples.json")
+        rules = (REPO_ROOT / ".gitignore").read_text(
+            encoding="utf-8").splitlines()
+        self.assertTrue(any(fnmatch.fnmatch(Path(left[0]).name, rule)
+                            for rule in rules), left)
+
 
 class PrivateFileFailureTests(unittest.TestCase):
     def test_a_failure_before_the_write_closes_the_descriptor_once(self):
-        from unittest import mock
-        from scripts import cross_llm_common
         closed = []
         real_close = os.close
 
@@ -701,12 +764,8 @@ class DemoPipelineTests(unittest.TestCase):
             [sys.executable, str(REPO_ROOT / "scripts" / "generate_demo_data.py")],
             check=True, cwd=REPO_ROOT, capture_output=True)
         cls.td = tempfile.TemporaryDirectory()
-        out = Path(cls.td.name)
-
-        def run(script, *args):
-            subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / script),
-                            *args], check=True, cwd=REPO_ROOT, capture_output=True)
-
+        out = Path(cls.td.name) / "work"   # made by the first script
+        run = cls.run_script
         run("scan_transcripts.py", "--projects-dir", str(DEMO / "projects"),
             "--output", str(out / "t.jsonl"))
         run("scan_codex.py", "--sessions-dir", str(DEMO / "codex-sessions"),
@@ -728,6 +787,14 @@ class DemoPipelineTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.td.cleanup()
+
+    @staticmethod
+    def run_script(script, *args):
+        # umask 0: whatever comes out private was made private on purpose.
+        # -B: no cache folder in scripts/ that everyone could write to.
+        subprocess.run([sys.executable, "-B", str(REPO_ROOT / "scripts" / script),
+                        *args], check=True, cwd=REPO_ROOT, capture_output=True,
+                       umask=0)
 
     @staticmethod
     def sid(n):
@@ -812,9 +879,23 @@ class DemoPipelineTests(unittest.TestCase):
             self.assertEqual((self.out / src).read_bytes(), before)
             self.assertFalse((self.out / "other.json").exists())
 
-    def test_origins_file_is_owner_only(self):
-        mode = stat.S_IMODE((self.out / "origins.json").stat().st_mode)
-        self.assertEqual(mode, 0o600)
+    def test_working_files_and_new_folders_are_owner_only(self):
+        top = Path(self.td.name)
+        self.run_script("aggregate.py", "--data-dir", str(DEMO / "usage-data"),
+                        "--output", str(top / "a" / "analysis-data.json"))
+        self.run_script("sample_sessions.py",
+                        "--input", str(self.out / "analysis-data.json"),
+                        "--projects-dir", str(DEMO / "projects"),
+                        "--output", str(top / "s" / "samples.json"))
+        self.run_script("scan_antigravity.py", "--conversations-dir",
+                        str(DEMO / "antigravity-conversations"),
+                        "--output", str(top / "v" / "v.jsonl"))
+        for name in ("work/t.jsonl", "work/c.jsonl", "work/g.jsonl",
+                     "work/origins.json", "work/analysis-data.json",
+                     "a/analysis-data.json", "s/samples.json", "v/v.jsonl"):
+            path = top / name
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, name)
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700, name)
 
     def test_report_builds_show_the_split_only_in_self(self):
         with tempfile.TemporaryDirectory() as td:
