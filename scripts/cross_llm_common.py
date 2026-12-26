@@ -111,11 +111,9 @@ def segments_and_duration(timestamps, gap_minutes: int = SEGMENT_GAP_MINUTES):
 
 
 def write_rows(rows, output) -> None:
-    out = Path(output).expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", encoding="utf-8") as fh:
-        for row in rows:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    write_private_text(
+        (json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        output, encoding="utf-8")
 
 
 # --- CLI launch detection and private working files (findings-first
@@ -187,24 +185,36 @@ def make_cli_launch(target, ts, until=None):
     return {"target": target, "ts": ts, "until": until}
 
 
-def write_private_text(text, output) -> None:
-    """Write a working file that holds session ids so that only the
-    current user can ever read it. The content goes to a fresh
+def write_private_text(text, output, encoding=None) -> None:
+    """Write a working file for the current user only: these files hold
+    session ids, prompts and project paths. The content goes to a fresh
     0600 file beside the target, which then replaces the target in one
     step: an earlier file at that path — whatever its mode, whoever has
     it open, symlink or hard link — is swapped out, never written into.
+    A pipe or a device there is refused: someone else may be reading it.
     The usual working directory is under /tmp, which other local accounts
-    can list."""
+    can list. A directory made here is private too, because Claude writes
+    its own drafts into it; one that already exists keeps its mode.
+
+    `text` is a string, or an iterable of strings that is written piece by
+    piece. `encoding` means the same as in Path.write_text."""
     out = Path(output).expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{out.name}.", dir=out.parent)
+    # /dev: with "> file", /dev/stdout looks like an ordinary file, and root
+    # would swap the name /dev/stdout itself out.
+    if out.exists() and not out.is_file() or out.parent.resolve() == Path("/dev"):
+        raise OSError(f"not an ordinary file, nothing was written: {out}")
+    # Not parents=True: that gives the mode to the last folder only.
+    for folder in reversed([out.parent, *out.parent.parents]):
+        folder.mkdir(mode=0o700, exist_ok=True)
+    # resolve(): mkstemp would cut "link/.." short without following the link.
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=out.parent.resolve())
     try:
         try:
             os.fchmod(fd, 0o600)   # exactly 0600, whatever the umask
             # closefd=False: the descriptor is closed once, below, whether
             # or not the wrapper was ever built.
-            with os.fdopen(fd, "w", encoding="utf-8", closefd=False) as fh:
-                fh.write(text)
+            with os.fdopen(fd, "w", encoding=encoding, closefd=False) as fh:
+                fh.writelines([text] if isinstance(text, str) else text)
         finally:
             os.close(fd)
         os.replace(tmp, out)

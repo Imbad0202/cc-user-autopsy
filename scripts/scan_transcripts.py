@@ -30,12 +30,12 @@ from pathlib import Path
 try:
     from cross_llm_common import (cli_launch_targets, make_cli_launch,
                                    prompt_identity, segments_and_duration,
-                                   to_local_iso)
+                                   to_local_iso, write_rows)
 except ImportError:  # pragma: no cover - exercised when imported as scripts.scan_transcripts
     from scripts.cross_llm_common import (cli_launch_targets, make_cli_launch,
                                            prompt_identity,
                                            segments_and_duration,
-                                           to_local_iso)
+                                           to_local_iso, write_rows)
 
 DEFAULT_PROJECTS_DIR = Path.home() / ".claude" / "projects"
 
@@ -708,7 +708,6 @@ def main():
 
     projects_dir = Path(args.projects_dir).expanduser()
     out = Path(args.output).expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
 
     # Pass 1: scan every uuid-named jsonl (one row per real session) and
     # every agent-* jsonl (subagent fragments). Keep them in memory because
@@ -884,42 +883,41 @@ def main():
     # per subagent merge in Pass 2) for rows that received a subagent
     # tool_counts merge, using the same _derive_tool_flags predicate logic
     # scan_one uses.
-    n_emitted = 0
+    emitted = []
     n_filtered = 0
-    with out.open("w", encoding="utf-8") as fh:
-        for row in rows_by_sid.values():
-            pairs = row.pop("_assistant_output_pairs", None)
-            if pairs is not None:
-                pairs.sort(key=lambda p: p[0] or "")
-                row["token_accel"] = _compute_token_accel(pairs)
-            all_ts = row.pop("_all_ts", None)
-            if all_ts is not None:
-                segs, active_min = (segments_and_duration(all_ts)
-                                    if all_ts else (None, 0))
-                row["segments"] = segs
-                row["active_minutes"] = active_min
-                # Orphan rows have no parent transcript to define a
-                # full-span duration, so their duration IS the summed
-                # active-segment time (otherwise a multi-hour delegated
-                # run reads as 0 minutes). Parent rows keep scan_one's
-                # full-span duration_minutes semantics.
-                if row.get("orphan_subagent_only") and not row.get("duration_minutes"):
-                    row["duration_minutes"] = active_min
-            if row.pop("_merged_subagent_tools", False):
-                row.update(_derive_tool_flags(row["tool_counts"]))
-                # A merged subagent run is delegation by definition, whether
-                # the parent is gone (orphan row) or the run was started by
-                # something other than an Agent/Task call (e.g. a workflow),
-                # which the name predicate cannot see.
-                row["uses_subagent"] = True
-            if (not row.get("orphan_subagent_only")) and \
-                    row["assistant_message_count"] < args.min_assistant_msgs:
-                n_filtered += 1
-                continue
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            n_emitted += 1
+    for row in rows_by_sid.values():
+        pairs = row.pop("_assistant_output_pairs", None)
+        if pairs is not None:
+            pairs.sort(key=lambda p: p[0] or "")
+            row["token_accel"] = _compute_token_accel(pairs)
+        all_ts = row.pop("_all_ts", None)
+        if all_ts is not None:
+            segs, active_min = (segments_and_duration(all_ts)
+                                if all_ts else (None, 0))
+            row["segments"] = segs
+            row["active_minutes"] = active_min
+            # Orphan rows have no parent transcript to define a
+            # full-span duration, so their duration IS the summed
+            # active-segment time (otherwise a multi-hour delegated
+            # run reads as 0 minutes). Parent rows keep scan_one's
+            # full-span duration_minutes semantics.
+            if row.get("orphan_subagent_only") and not row.get("duration_minutes"):
+                row["duration_minutes"] = active_min
+        if row.pop("_merged_subagent_tools", False):
+            row.update(_derive_tool_flags(row["tool_counts"]))
+            # A merged subagent run is delegation by definition, whether
+            # the parent is gone (orphan row) or the run was started by
+            # something other than an Agent/Task call (e.g. a workflow),
+            # which the name predicate cannot see.
+            row["uses_subagent"] = True
+        if (not row.get("orphan_subagent_only")) and \
+                row["assistant_message_count"] < args.min_assistant_msgs:
+            n_filtered += 1
+            continue
+        emitted.append(row)
+    write_rows(emitted, out)
 
-    msg = (f"scanned {n_scanned} jsonl files, emitted {n_emitted} session rows "
+    msg = (f"scanned {n_scanned} jsonl files, emitted {len(emitted)} session rows "
            f"to {out} (merged {n_merged} subagent runs into parents, "
            f"{n_orphan} orphan subagent fragments)")
     if n_filtered:

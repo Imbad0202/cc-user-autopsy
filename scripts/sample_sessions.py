@@ -12,6 +12,11 @@ import sys
 from pathlib import Path
 from collections import defaultdict, deque
 
+try:
+    from cross_llm_common import write_private_text
+except ImportError:  # pragma: no cover - exercised when imported as scripts.sample_sessions
+    from scripts.cross_llm_common import write_private_text
+
 DEFAULT_PROJECTS_DIR = Path.home() / ".claude/projects"
 
 HEAD_KEEP = 10
@@ -237,8 +242,7 @@ def main():
         samples[sid] = entry
 
     out = Path(args.output).expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(samples, ensure_ascii=False, indent=2))
+    write_private_text(json.dumps(samples, ensure_ascii=False, indent=2), out)
     found = sum(1 for v in samples.values() if v.get("compact_turns"))
     print(f"wrote {out}, {found}/{len(samples)} had transcripts", file=sys.stderr)
 

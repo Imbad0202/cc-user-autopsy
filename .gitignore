@@ -18,8 +18,10 @@ analysis-data.json
 samples.json
 # Per-session origins (a working file of the pipeline; holds session ids)
 origins.json
-# ...and the temp file it is written through (left only by a kill)
+# ...and the temp files that working files are written through (left only
+# by a kill); the first name is the one that earlier versions used
 .origins.json.*
+.tmp-*
 peer-review.md
 peer-review-hr.md
 cc-user-autopsy.html

@@ -3299,7 +3299,6 @@ def main():
     meta_dir = data_dir / "session-meta"
     facets_dir = data_dir / "facets"
     out = Path(args.output).expanduser()
-    out.parent.mkdir(parents=True, exist_ok=True)
 
     if args.tz == "auto":
         tz = detect_tz()
@@ -3509,7 +3508,7 @@ def main():
     final["badges"] = compute_badges(
         final["scores"], final["ledger"], cross_llm, sessions, rated)
 
-    out.write_text(json.dumps(final, ensure_ascii=False, indent=2))
+    write_private_text(json.dumps(final, ensure_ascii=False, indent=2), out)
     print(f"wrote {out} ({out.stat().st_size} bytes)", file=sys.stderr)
     print(f"sessions={meta['total_sessions']} facets_coverage={meta['facets_coverage_pct']}%",
           file=sys.stderr)
