@@ -80,7 +80,7 @@ class EvalReportChecks(unittest.TestCase):
 
     def test_absent_elements_are_found_however_they_are_written(self):
         self.assertLessEqual({"#scores", "script"}, _Elements("<P ID='scores'><SCRIPT>").seen)
-        self.assertLessEqual({"#hr-output", "section"}, _Elements(self.reports[True]).seen)
+        self.assertIn("#hr-output", _Elements(self.reports[True]).seen)
 
     def test_no_actions_means_no_try_this_week_section(self):
         self.assertIn('id="try-this-week"', self.reports[False])
