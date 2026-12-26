@@ -7,7 +7,9 @@ import json
 import os
 import random
 import shutil
+import stat
 import string
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,10 +24,24 @@ ANTIGRAVITY_DIR = OUT_DIR / "antigravity-conversations"
 # Wipe stale outputs from previous runs — without this, transcript files
 # accumulate across regenerations and metrics drift toward whichever schema
 # was most recent (e.g. half the assistant records lack `model`).
+#
+# /tmp is shared, and another account could have put a link or a folder there
+# first. So only a real folder of this account is used. It is emptied, never
+# removed: nobody else can take the path while this runs, or open the folder.
+try:
+    OUT_DIR.mkdir(mode=0o700)
+except FileExistsError:
+    info = os.lstat(OUT_DIR)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        sys.exit(f"{OUT_DIR} is not a folder of this account. Nothing was changed.")
+    OUT_DIR.chmod(0o700)
+    for old in list(OUT_DIR.iterdir()):
+        if old.is_dir() and not old.is_symlink():
+            shutil.rmtree(old)
+        else:
+            old.unlink()
 for d in (META_DIR, FACETS_DIR, PROJECTS_DIR, CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
-    if d.exists():
-        shutil.rmtree(d)
-    d.mkdir(parents=True, exist_ok=True)
+    d.mkdir(parents=True)
 
 DEMO_PROJECTS_CROSS = ["webapp", "data-pipeline", "infra"]
 
