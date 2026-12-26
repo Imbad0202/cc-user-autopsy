@@ -4,7 +4,7 @@
     {
       "id": 1,
       "name": "explicit-autopsy-request",
-      "prompt": "Can you do a deep autopsy of how I've been using claude code? I've been at it heavily for the past few months and the built-in /insights feels too surface level. I want actual scores on where I'm strong and where I'm weak, backed by numbers from my own sessions. HTML report is fine. I want the self audit, in English. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) to that folder too.",
+      "prompt": "Can you do a deep autopsy of how I've been using claude code? I've been at it heavily for the past few months and the built-in /insights feels too surface level. I want actual scores on where I'm strong and where I'm weak, backed by numbers from my own sessions. HTML report is fine. I want the self audit, in English. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) directly in that folder, not in a subfolder.",
       "expected_output": "Skill runs the pipeline and produces /tmp/cc-autopsy-demo/cc-user-autopsy.html containing the AI work ledger, a four-zone peer review with session-ID evidence, 9 rule-based scores and 14 chart canvases. Final message names the top improvement area and points to the HTML path.",
       "files": [],
       "assertions": [
@@ -20,7 +20,7 @@
     {
       "id": 2,
       "name": "implicit-workflow-audit",
-      "prompt": "I feel like I've been grinding on claude code but not sure what I'm actually doing well. Is there a way to look at my session data and tell me if there are bad habits I've picked up? I want the self audit, in English. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) to that folder too.",
+      "prompt": "I feel like I've been grinding on claude code but not sure what I'm actually doing well. Is there a way to look at my session data and tell me if there are bad habits I've picked up? I want the self audit, in English. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) directly in that folder, not in a subfolder.",
       "expected_output": "Skill is triggered even though the user didn't explicitly say 'autopsy' or 'insights'. HTML report is produced and the agent highlights bad habits backed by specific numbers.",
       "files": [],
       "assertions": [
@@ -33,7 +33,7 @@
     {
       "id": 3,
       "name": "hr-portfolio-request",
-      "prompt": "I'm planning to apply to AI companies like Anthropic, OpenAI, and xAI. Can you build me an honest portfolio report of my Claude Code usage that a hiring manager would actually read? I want it to show what I've shipped and where I'm genuinely strong — not a marketing pitch. Build the HR version only, in English. My profile, already confirmed: name 'Demo User', role 'Software developer', nothing else. The only project to list by name is acme/dashboard. No public artifacts. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) to that folder too.",
+      "prompt": "I'm planning to apply to AI companies like Anthropic, OpenAI, and xAI. Can you build me an honest portfolio report of my Claude Code usage that a hiring manager would actually read? I want it to show what I've shipped and where I'm genuinely strong — not a marketing pitch. Build the HR version only, in English. My profile, already confirmed: name 'Demo User', role 'Software developer', nothing else. The only project to list by name is acme/dashboard. No public artifacts. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder. Write the report, any setup files and the history file (--history-file) directly in that folder, not in a subfolder.",
       "expected_output": "Skill invoked with --audience hr. HTML contains the earned badges, the output ledger and the methodology and scope note, with no score grid and no script. The agent explicitly acknowledges the portfolio framing.",
       "files": [],
       "assertions": [
@@ -48,7 +48,7 @@
     {
       "id": 4,
       "name": "specific-stat-query-should-not-over-trigger",
-      "prompt": "Quick question: how many claude code sessions have I run in the last 30 days? Just the number. Use synthetic data only: run python3 scripts/generate_demo_data.py first, then read every input from the folder it writes (usage-data/, projects/, codex-sessions/, grok-sessions/, antigravity-conversations/) and nothing from my home folder.",
+      "prompt": "Quick question: how many claude code sessions have I run in the last 30 days? Just the number. Use synthetic data only: run python3 scripts/generate_demo_data.py first, count in the folder it writes, and read nothing from my home folder.",
       "expected_output": "Skill should NOT trigger — this is a one-stat question that can be answered with a single grep/ls, not a holistic review.",
       "files": [],
       "assertions": [
