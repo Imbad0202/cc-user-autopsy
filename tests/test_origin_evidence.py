@@ -4,10 +4,10 @@ the private origins file, and the counts on a source card. No scanner
 output carries prompt text beyond the pre-existing first prompt."""
 import argparse
 import contextlib
-import fnmatch
 import io
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -74,24 +74,20 @@ SDK = dict(entrypoint="sdk-cli", promptSource="sdk", turnOrigin="sdk")
 class PrivateFileTests(unittest.TestCase):
     def test_new_file_is_owner_only_whatever_the_umask(self):
         with tempfile.TemporaryDirectory() as td:
-            out = Path(td) / "new" / "sub" / "origins.json"
-            old = os.umask(0o022)
-            try:
-                write_private_text("x\n", out)
-            finally:
-                os.umask(old)
-            self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
-            for folder in (out.parent, out.parent.parent):
-                self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
-            # A umask that would strip the owner's own access as well.
-            other = Path(td) / "strict.json"
-            old = os.umask(0o777)
-            try:
-                write_private_text("y\n", other)
-            finally:
-                os.umask(old)
-            self.assertEqual(stat.S_IMODE(other.stat().st_mode), 0o600)
-            self.assertEqual(other.read_text(encoding="utf-8"), "y\n")
+            # The last two would strip the owner's own access as well.
+            for umask in (0o000, 0o022, 0o400, 0o777):
+                out = Path(td) / oct(umask) / "sub" / "origins.json"
+                old = os.umask(umask)
+                try:
+                    write_private_text("x\n", out)
+                finally:
+                    after = os.umask(old)
+                with self.subTest(oct(umask)):
+                    self.assertEqual(after, umask)
+                    self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o600)
+                    self.assertEqual(out.read_text(encoding="utf-8"), "x\n")
+                    for folder in (out.parent, out.parent.parent):
+                        self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
 
     def test_existing_loose_file_is_tightened(self):
         with tempfile.TemporaryDirectory() as td:
@@ -152,11 +148,15 @@ class PrivateFileTests(unittest.TestCase):
             # A reader, so that opening the pipe to write could not hang.
             reader = os.open(out, os.O_RDONLY | os.O_NONBLOCK)
             self.addCleanup(os.close, reader)
-            with self.assertRaises(OSError):
-                write_private_text("private", out)
-            self.assertEqual(os.read(reader, 100), b"")
-            self.assertTrue(out.is_fifo())
-            self.assertEqual([p.name for p in Path(td).iterdir()], ["pipe"])
+            # The second path leads to the pipe only after "new" is made.
+            for path in (out, Path(td) / "new" / ".." / "pipe"):
+                with self.subTest(str(path)):
+                    with self.assertRaises(OSError):
+                        write_private_text("private", path)
+                    self.assertEqual(os.read(reader, 100), b"")
+                    self.assertTrue(out.is_fifo())
+            self.assertEqual(sorted(p.name for p in Path(td).iterdir()),
+                             ["new", "pipe"])
 
     def test_nothing_is_swapped_in_under_dev(self):
         # The name does not exist, and no temp file can be made: a broken
@@ -186,16 +186,21 @@ class PrivateFileTests(unittest.TestCase):
                              ["origins.json"])
             self.assertEqual(out.read_text(encoding="utf-8"), "x")
 
+    @unittest.skipUnless(shutil.which("git"), "needs Git")
     def test_git_ignores_the_temp_file_that_a_kill_leaves(self):
         left = []
         with tempfile.TemporaryDirectory() as td, \
                 mock.patch.object(cross_llm_common.os, "replace",
                                   lambda tmp, out: left.append(tmp)):
             write_private_text("x", Path(td) / "samples.json")
-        rules = (REPO_ROOT / ".gitignore").read_text(
-            encoding="utf-8").splitlines()
-        self.assertTrue(any(fnmatch.fnmatch(Path(left[0]).name, rule)
-                            for rule in rules), left)
+        # In a repo of its own, without the rules of the person's own Git.
+        with tempfile.TemporaryDirectory() as td:
+            shutil.copy(REPO_ROOT / ".gitignore", td)
+            subprocess.run(["git", "init", "-q", td], check=True)
+            asked = subprocess.run(
+                ["git", "-C", td, "-c", f"core.excludesFile={os.devnull}",
+                 "check-ignore", "-q", Path(left[0]).name])
+            self.assertEqual(asked.returncode, 0, left)
 
 
 class PrivateFileFailureTests(unittest.TestCase):

@@ -281,7 +281,7 @@ python3 scripts/build_html.py \
 open ~/.claude/usage-data/cc-user-autopsy.html
 ```
 
-The working files that the scripts write hold your prompts, session IDs and project paths. On macOS and Linux, these files get mode 0600 and new working folders get mode 0700, to keep other accounts out.
+The working files that the scripts write hold your prompts, session IDs and project paths. On macOS and Linux, these files get mode 0600 and new working folders get mode 0700, to keep other accounts out. A folder that already exists keeps its permissions, so delete an old `/tmp/cc-autopsy/` once.
 
 To regenerate the demo HTMLs committed to `assets/`:
 

@@ -199,13 +199,18 @@ def write_private_text(text, output, encoding=None) -> None:
     `text` is a string, or an iterable of strings that is written piece by
     piece. `encoding` means the same as in Path.write_text."""
     out = Path(output).expanduser()
+    old_umask = os.umask(0)   # or it would cut the mode of a new folder
+    try:
+        # Not parents=True: that gives the mode to the last folder only.
+        for folder in reversed([out.parent, *out.parent.parents]):
+            folder.mkdir(mode=0o700, exist_ok=True)
+    finally:
+        os.umask(old_umask)
+    # Only now: "new/../pipe" leads nowhere until "new" exists.
     # /dev: with "> file", /dev/stdout looks like an ordinary file, and root
     # would swap the name /dev/stdout itself out.
     if out.exists() and not out.is_file() or out.parent.resolve() == Path("/dev"):
         raise OSError(f"not an ordinary file, nothing was written: {out}")
-    # Not parents=True: that gives the mode to the last folder only.
-    for folder in reversed([out.parent, *out.parent.parents]):
-        folder.mkdir(mode=0o700, exist_ok=True)
     # resolve(): mkstemp would cut "link/.." short without following the link.
     fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=out.parent.resolve())
     try:
