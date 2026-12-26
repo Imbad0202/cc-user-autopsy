@@ -80,7 +80,7 @@ Running `/cc-user-autopsy` without an explicit request is a **self** audit in **
      }
    }
    ```
-   Default-deny: from the session data, the HR build names, lists as shipped work and counts in the output ledger only the projects in `public_projects`. Badges are still computed from all sessions. `category_overrides` gives the label to use if the HR case study is about such a project (optional).
+   Default-deny: from the session data, the HR build names, lists as shipped work and counts in the output ledger only the projects in `public_projects`. Badges are still computed from all sessions. `category_overrides` gives the label to use if the HR case study is about a project outside `public_projects` (optional).
 
 3. **Optional public artifacts** — live URLs the user *wants* to surface (personal site, published skills, open-source work). Save to `~/.claude/cc-autopsy-artifacts.json`.
 
