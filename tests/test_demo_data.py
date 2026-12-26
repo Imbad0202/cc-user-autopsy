@@ -2,6 +2,7 @@
 the example HTML shows zeros where the user's report shows real numbers and
 visual-regression checks against the example are useless."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,30 +43,53 @@ class DemoFolderTests(unittest.TestCase):
         code = "import os\nos.umask(0)\n" + first + source.replace(path, repr(str(self.demo)))
         return subprocess.run([sys.executable, "-"], input=code, text=True, capture_output=True)
 
-    def test_stops_when_the_folder_is_a_link(self):
-        self.demo.symlink_to(self.mine)
-        self.assertIn("symbolic link", self._run().stderr)
-        self.assertTrue(self.kept.exists())
+    def _assert_refuses(self, first=""):
+        proc = self._run(first)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("not a folder of this account", proc.stderr)
+
+    def _assert_private(self):
+        self.assertEqual(self.demo.stat().st_mode & 0o077, 0)
+
+    def test_stops_when_the_path_is_a_link_or_a_file(self):
+        for name, target in (("link", self.mine), ("broken link", self.mine / "missing"), ("file", None)):
+            with self.subTest(name):
+                self.demo.symlink_to(target) if target else self.demo.write_text("mine")
+                self._assert_refuses()
+                self.assertEqual(self.kept.read_text(), "{}")
+                if name == "file":
+                    self.assertEqual(self.demo.read_text(), "mine")
+                self.demo.unlink()
 
     def test_leaves_the_folder_of_another_account_alone(self):
         self.demo.mkdir()
         theirs = self.demo / "report.html"
         theirs.write_text("theirs")
-        self.assertIn("another account", self._run("os.getuid = lambda: -1\n").stderr)
-        self.assertTrue(theirs.exists())
+        self._assert_refuses("os.getuid = lambda: -1\n")
+        self.assertEqual(theirs.read_text(), "theirs")
 
-    def test_empties_its_own_folder_without_following_links_and_makes_it_private(self):
+    def test_makes_a_private_folder(self):
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self._assert_private()
+
+    def test_empties_its_own_folder_without_following_links_or_removing_it(self):
         self.demo.mkdir()
         self.demo.chmod(0o777)
+        before = os.open(self.demo, os.O_RDONLY)   # held open, so a new folder cannot get the same number
+        self.addCleanup(os.close, before)
         (self.demo / "stale.txt").write_text("old")
+        (self.demo / "stale").mkdir()
         (self.demo / "codex-rows.jsonl").symlink_to(self.kept)
         (self.demo / "usage-data").symlink_to(self.mine / "usage-data")
         proc = self._run()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(self.kept.read_text(), "{}")
-        left = {p.name for p in self.demo.iterdir()}
-        self.assertFalse(left & {"stale.txt", "codex-rows.jsonl"})
-        self.assertEqual(self.demo.stat().st_mode & 0o077, 0)
+        self.assertEqual(sorted(p.name for p in self.demo.iterdir()), [
+            "antigravity-conversations", "autopsy-history.jsonl", "codex-sessions",
+            "grok-sessions", "projects", "usage-data"])
+        self._assert_private()
+        self.assertEqual(self.demo.stat().st_ino, os.fstat(before).st_ino)
 
 
 class DemoTranscriptUsageTests(unittest.TestCase):

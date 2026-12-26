@@ -7,6 +7,7 @@ import json
 import os
 import random
 import shutil
+import stat
 import string
 import sys
 import uuid
@@ -25,17 +26,22 @@ ANTIGRAVITY_DIR = OUT_DIR / "antigravity-conversations"
 # was most recent (e.g. half the assistant records lack `model`).
 #
 # /tmp is shared, and another account could have put a link or a folder there
-# first. Only a folder of this account is emptied. rmtree stops at a link, and
-# removes the links inside a folder without following them. Everything made
-# here is private to this account.
-os.umask(0o077)
-if os.path.lexists(OUT_DIR):
-    if os.lstat(OUT_DIR).st_uid != os.getuid():
-        sys.exit(f"{OUT_DIR} belongs to another account. Nothing was changed.")
-    shutil.rmtree(OUT_DIR)
-for d in (OUT_DIR, META_DIR.parent, META_DIR, FACETS_DIR, PROJECTS_DIR,
-          CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
-    d.mkdir()
+# first. So only a real folder of this account is used. It is emptied, never
+# removed: nobody else can take the path while this runs, or open the folder.
+try:
+    OUT_DIR.mkdir(mode=0o700)
+except FileExistsError:
+    info = os.lstat(OUT_DIR)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        sys.exit(f"{OUT_DIR} is not a folder of this account. Nothing was changed.")
+    OUT_DIR.chmod(0o700)
+    for old in list(OUT_DIR.iterdir()):
+        if old.is_dir() and not old.is_symlink():
+            shutil.rmtree(old)
+        else:
+            old.unlink()
+for d in (META_DIR, FACETS_DIR, PROJECTS_DIR, CODEX_DIR, GROK_DIR, ANTIGRAVITY_DIR):
+    d.mkdir(parents=True)
 
 DEMO_PROJECTS_CROSS = ["webapp", "data-pipeline", "infra"]
 
