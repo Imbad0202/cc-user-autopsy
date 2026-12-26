@@ -79,7 +79,8 @@ In Claude Code, just ask:
 
 Claude invokes the skill. The skill asks which mode (self / HR / both) and
 which locale (en / zh_TW), then walks through the 5 phases. The final HTML
-opens in your browser at `~/.claude/usage-data/cc-user-autopsy.html`.
+opens in your browser at `~/.claude/usage-data/cc-user-autopsy.html`
+(HR version: `cc-user-autopsy-hr.html`).
 
 ### Portfolio mode (for AI job applications)
 
@@ -119,6 +120,9 @@ The skill walks you through three small setup files in `~/.claude/`:
   }
 }
 ```
+
+`category_overrides` is the label to use if the case study is about a project
+that is not on the list; the build itself never names such projects.
 
 **Public artifacts** — live URLs you want surfaced (optional):
 
@@ -191,6 +195,7 @@ Read-only; the skill never modifies your data.
 - `~/.claude/projects/**/*.jsonl` — **primary source** for activity, tokens, cost, models, cache hit ratio. Includes `agent-*.jsonl` subagent runs, which `scan_transcripts.py` merges into their parent session (matched on the subagent's `sessionId` field)
 - `~/.claude/usage-data/session-meta/*.json` — session-level metadata (durations, commit counts, first prompt, helpfulness). Used for 9-dim scoring
 - `~/.claude/usage-data/facets/*.json` — optional outcome / friction / goal labels from `/insights`
+- `~/.codex/sessions`, `~/.grok/sessions`, `~/.gemini/antigravity/conversations` — only when the optional cross-tool scan runs
 
 ### Two token universes
 

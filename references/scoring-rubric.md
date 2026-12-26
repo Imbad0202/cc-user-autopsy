@@ -174,7 +174,7 @@ Adjustments:
 - +1 if it is 60% or higher
 
 The adjusted score stays within 1–10. With fewer than 5 good or fewer than 5
-not-good rated sessions, skip.
+not-good rated sessions, or when the good ones average zero tokens, skip.
 
 ---
 
